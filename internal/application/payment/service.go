@@ -6,6 +6,7 @@ import (
 	domainpayment "payment-processing-platform/internal/domain/payment"
 
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel"
 )
 
 type PaymentRepository interface {
@@ -65,6 +66,10 @@ func (s *PaymentService) Create(
 }
 
 func (s *PaymentService) Get(ctx context.Context, id string) (*domainpayment.Payment, error) {
+	tracer := otel.Tracer("payment-service")
+	ctx, span := tracer.Start(ctx, "PaymentService.Get")
+	defer span.End()
+
 	return s.repository.Get(ctx, id)
 }
 
