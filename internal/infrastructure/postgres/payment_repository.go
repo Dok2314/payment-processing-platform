@@ -6,6 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 
 	applicationpayment "payment-processing-platform/internal/application/payment"
 	domainpayment "payment-processing-platform/internal/domain/payment"
@@ -24,6 +26,10 @@ func NewPaymentRepository(pool *pgxpool.Pool) *PaymentRepository {
 }
 
 func (p *PaymentRepository) Get(ctx context.Context, id string) (*domainpayment.Payment, error) {
+	tracer := otel.Tracer("postgres")
+	ctx, span := tracer.Start(ctx, "PostgreSQL.Get")
+	defer span.End()
+
 	row := p.pool.QueryRow(ctx, `
 		SELECT id, user_id, amount, currency, status
 		FROM payments
@@ -48,6 +54,9 @@ func (p *PaymentRepository) Get(ctx context.Context, id string) (*domainpayment.
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, applicationpayment.ErrPaymentNotFound
 		}
+
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
 
 		return nil, err
 	}

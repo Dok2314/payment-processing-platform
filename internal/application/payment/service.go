@@ -6,6 +6,7 @@ import (
 	domainpayment "payment-processing-platform/internal/domain/payment"
 
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel"
 )
 
 type PaymentRepository interface {
@@ -65,22 +66,40 @@ func (s *PaymentService) Create(
 }
 
 func (s *PaymentService) Get(ctx context.Context, id string) (*domainpayment.Payment, error) {
-	return s.repository.Get(ctx, id)
+	tracer := otel.Tracer("payment-service")
+	ctx, span := tracer.Start(ctx, "PaymentService.Get")
+	defer span.End()
+
+	payment, err := s.repository.Get(ctx, id)
+
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	return payment, nil
 }
 
 func (s *PaymentService) Cancel(ctx context.Context, id string) (*domainpayment.Payment, error) {
+	tracer := otel.Tracer("payment-service")
+	ctx, span := tracer.Start(ctx, "PaymentService.Cancel")
+	defer span.End()
+
 	payment, err := s.repository.Get(ctx, id)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	err = payment.Cancel()
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	err = s.repository.Update(ctx, payment)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
@@ -88,18 +107,25 @@ func (s *PaymentService) Cancel(ctx context.Context, id string) (*domainpayment.
 }
 
 func (s *PaymentService) Process(ctx context.Context, id string) (*domainpayment.Payment, error) {
+	tracer := otel.Tracer("payment-service")
+	ctx, span := tracer.Start(ctx, "PaymentService.Process")
+	defer span.End()
+
 	payment, err := s.repository.Get(ctx, id)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	err = payment.MoveToProcessing()
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	err = s.repository.Update(ctx, payment)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
@@ -107,18 +133,25 @@ func (s *PaymentService) Process(ctx context.Context, id string) (*domainpayment
 }
 
 func (s *PaymentService) Complete(ctx context.Context, id string) (*domainpayment.Payment, error) {
+	tracer := otel.Tracer("payment-service")
+	ctx, span := tracer.Start(ctx, "PaymentService.Complete")
+	defer span.End()
+
 	payment, err := s.repository.Get(ctx, id)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	err = payment.Complete()
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	err = s.repository.Update(ctx, payment)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
