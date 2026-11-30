@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 func requestLogger(next http.Handler) http.Handler {
@@ -49,6 +50,7 @@ func NewRouter(service *applicationpayment.PaymentService) chi.Router {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
+	r.Use(otelhttp.NewMiddleware("payment-api"))
 	r.Use(requestLogger)
 
 	r.Get("/health", healthHandler)
