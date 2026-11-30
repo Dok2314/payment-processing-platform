@@ -2,13 +2,11 @@ package payment
 
 import (
 	"context"
-	"errors"
 
 	domainpayment "payment-processing-platform/internal/domain/payment"
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/codes"
 )
 
 type PaymentRepository interface {
@@ -75,11 +73,7 @@ func (s *PaymentService) Get(ctx context.Context, id string) (*domainpayment.Pay
 	payment, err := s.repository.Get(ctx, id)
 
 	if err != nil {
-		if !errors.Is(err, ErrPaymentNotFound) {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, err.Error())
-		}
-
+		recordSpanError(span, err)
 		return nil, err
 	}
 
@@ -91,28 +85,21 @@ func (s *PaymentService) Cancel(ctx context.Context, id string) (*domainpayment.
 	ctx, span := tracer.Start(ctx, "PaymentService.Cancel")
 	defer span.End()
 
-	recordError := func(err error) {
-		if !errors.Is(err, ErrPaymentNotFound) {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, err.Error())
-		}
-	}
-
 	payment, err := s.repository.Get(ctx, id)
 	if err != nil {
-		recordError(err)
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	err = payment.Cancel()
 	if err != nil {
-		recordError(err)
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	err = s.repository.Update(ctx, payment)
 	if err != nil {
-		recordError(err)
+		recordSpanError(span, err)
 		return nil, err
 	}
 
