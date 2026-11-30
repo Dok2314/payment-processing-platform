@@ -107,18 +107,25 @@ func (s *PaymentService) Cancel(ctx context.Context, id string) (*domainpayment.
 }
 
 func (s *PaymentService) Process(ctx context.Context, id string) (*domainpayment.Payment, error) {
+	tracer := otel.Tracer("payment-service")
+	ctx, span := tracer.Start(ctx, "PaymentService.Process")
+	defer span.End()
+
 	payment, err := s.repository.Get(ctx, id)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	err = payment.MoveToProcessing()
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	err = s.repository.Update(ctx, payment)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
@@ -126,18 +133,25 @@ func (s *PaymentService) Process(ctx context.Context, id string) (*domainpayment
 }
 
 func (s *PaymentService) Complete(ctx context.Context, id string) (*domainpayment.Payment, error) {
+	tracer := otel.Tracer("payment-service")
+	ctx, span := tracer.Start(ctx, "PaymentService.Complete")
+	defer span.End()
+
 	payment, err := s.repository.Get(ctx, id)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	err = payment.Complete()
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	err = s.repository.Update(ctx, payment)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
