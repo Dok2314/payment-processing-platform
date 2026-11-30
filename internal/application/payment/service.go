@@ -35,34 +35,49 @@ func (s *PaymentService) Create(
 	key string,
 	req PaymentRequest,
 ) (*domainpayment.Payment, error) {
+	tracer := otel.Tracer("payment-service")
+	ctx, span := tracer.Start(ctx, "PaymentService.Create")
+	defer span.End()
+
 	id := uuid.NewString()
 
 	currency, err := domainpayment.NewCurrency(req.Currency)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	amount, err := domainpayment.ParseAmount(req.Amount, *currency)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	money, err := domainpayment.NewMoney(amount, *currency)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	payment, err := domainpayment.NewPayment(id, req.UserID, *money)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
 	payloadHash, err := calculatePayloadHash(payment)
 	if err != nil {
+		recordSpanError(span, err)
 		return nil, err
 	}
 
-	return s.repository.CreateIdempotent(ctx, key, payment, payloadHash)
+	payment, err = s.repository.CreateIdempotent(ctx, key, payment, payloadHash)
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+
+	return payment, nil
 }
 
 func (s *PaymentService) Get(ctx context.Context, id string) (*domainpayment.Payment, error) {

@@ -18,3 +18,5 @@ var ErrPaymentCannotBeFailed = domainpayment.ErrPaymentCannotBeFailed
 var ErrInvalidPaymentAmount = domainpayment.ErrInvalidPaymentAmount
 var ErrInvalidPaymentID = domainpayment.ErrInvalidPaymentID
 var ErrInvalidPaymentUserID = domainpayment.ErrInvalidPaymentUserID
+var ErrUnsupportedCurrency = domainpayment.ErrUnsupportedCurrency
+var ErrInvalidPaymentStatus = domainpayment.ErrInvalidPaymentStatus
