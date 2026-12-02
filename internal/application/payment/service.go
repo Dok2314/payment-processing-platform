@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 type PaymentRepository interface {
@@ -41,17 +42,30 @@ func (s *PaymentService) Create(
 
 	id := uuid.NewString()
 
+	span.SetAttributes(
+		attribute.String("payment.user_id", req.UserID),
+		attribute.String("payment.id", id),
+	)
+
 	currency, err := domainpayment.NewCurrency(req.Currency)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
 	}
 
+	span.SetAttributes(
+		attribute.String("payment.currency", currency.Code()),
+	)
+
 	amount, err := domainpayment.ParseAmount(req.Amount, *currency)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
 	}
+
+	span.SetAttributes(
+		attribute.Int64("payment.amount_minor_units", amount),
+	)
 
 	money, err := domainpayment.NewMoney(amount, *currency)
 	if err != nil {
@@ -85,6 +99,10 @@ func (s *PaymentService) Get(ctx context.Context, id string) (*domainpayment.Pay
 	ctx, span := tracer.Start(ctx, "PaymentService.Get")
 	defer span.End()
 
+	span.SetAttributes(
+		attribute.String("payment.id", id),
+	)
+
 	payment, err := s.repository.Get(ctx, id)
 
 	if err != nil {
@@ -100,17 +118,29 @@ func (s *PaymentService) Cancel(ctx context.Context, id string) (*domainpayment.
 	ctx, span := tracer.Start(ctx, "PaymentService.Cancel")
 	defer span.End()
 
+	span.SetAttributes(
+		attribute.String("payment.id", id),
+	)
+
 	payment, err := s.repository.Get(ctx, id)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
 	}
 
+	span.SetAttributes(
+		attribute.String("payment.status.before", string(payment.Status())),
+	)
+
 	err = payment.Cancel()
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
 	}
+
+	span.SetAttributes(
+		attribute.String("payment.status.after", string(payment.Status())),
+	)
 
 	err = s.repository.Update(ctx, payment)
 	if err != nil {
@@ -126,17 +156,29 @@ func (s *PaymentService) Process(ctx context.Context, id string) (*domainpayment
 	ctx, span := tracer.Start(ctx, "PaymentService.Process")
 	defer span.End()
 
+	span.SetAttributes(
+		attribute.String("payment.id", id),
+	)
+
 	payment, err := s.repository.Get(ctx, id)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
 	}
 
+	span.SetAttributes(
+		attribute.String("payment.status.before", string(payment.Status())),
+	)
+
 	err = payment.MoveToProcessing()
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
 	}
+
+	span.SetAttributes(
+		attribute.String("payment.status.after", string(payment.Status())),
+	)
 
 	err = s.repository.Update(ctx, payment)
 	if err != nil {
@@ -152,17 +194,29 @@ func (s *PaymentService) Complete(ctx context.Context, id string) (*domainpaymen
 	ctx, span := tracer.Start(ctx, "PaymentService.Complete")
 	defer span.End()
 
+	span.SetAttributes(
+		attribute.String("payment.id", id),
+	)
+
 	payment, err := s.repository.Get(ctx, id)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
 	}
 
+	span.SetAttributes(
+		attribute.String("payment.status.before", string(payment.Status())),
+	)
+
 	err = payment.Complete()
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
 	}
+
+	span.SetAttributes(
+		attribute.String("payment.status.after", string(payment.Status())),
+	)
 
 	err = s.repository.Update(ctx, payment)
 	if err != nil {
