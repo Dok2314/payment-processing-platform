@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type PaymentRepository interface {
@@ -148,6 +149,13 @@ func (s *PaymentService) Cancel(ctx context.Context, id string) (*domainpayment.
 		return nil, err
 	}
 
+	span.AddEvent(
+		"payment.status_persisted",
+		trace.WithAttributes(
+			attribute.String("payment.status", string(payment.Status())),
+		),
+	)
+
 	return payment, nil
 }
 
@@ -186,6 +194,13 @@ func (s *PaymentService) Process(ctx context.Context, id string) (*domainpayment
 		return nil, err
 	}
 
+	span.AddEvent(
+		"payment.status_persisted",
+		trace.WithAttributes(
+			attribute.String("payment.status", string(payment.Status())),
+		),
+	)
+
 	return payment, nil
 }
 
@@ -223,6 +238,13 @@ func (s *PaymentService) Complete(ctx context.Context, id string) (*domainpaymen
 		recordSpanError(span, err)
 		return nil, err
 	}
+
+	span.AddEvent(
+		"payment.status_persisted",
+		trace.WithAttributes(
+			attribute.String("payment.status", string(payment.Status())),
+		),
+	)
 
 	return payment, nil
 }
