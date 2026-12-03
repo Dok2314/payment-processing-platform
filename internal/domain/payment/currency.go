@@ -19,7 +19,7 @@ type Currency struct {
 func NewCurrency(code string) (*Currency, error) {
 	_, ok := supportedCurrencies[code]
 	if !ok {
-		return nil, fmt.Errorf("unsupported currency: %s", code)
+		return nil, fmt.Errorf("%w: %s", ErrUnsupportedCurrency, code)
 	}
 
 	return &Currency{
