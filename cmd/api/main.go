@@ -106,7 +106,7 @@ func run() error {
 	}
 	defer pool.Close()
 
-	notificationClient := notification.NewClient("http://localhost:8081")
+	notificationClient := notification.NewClient("http://host.docker.internal:8081")
 	repository := postgrespayment.NewPaymentRepository(pool)
 	service := applicationpayment.NewPaymentService(repository, notificationClient)
 	router := httptransport.NewRouter(service)
