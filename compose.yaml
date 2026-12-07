@@ -28,6 +28,9 @@ services:
     volumes:
       - ./local-config:/app/config
     restart: unless-stopped
+    networks:
+      - default
+      - backend-network
   
   adminer:
     image: adminer:latest
@@ -62,7 +65,14 @@ services:
       - "4317:4317"
       - "4318:4318"
     restart: unless-stopped
+    networks:
+      - default
+      - backend-network
 
 volumes:
   postgres_data:
   grafana_data:
+  
+networks:
+  backend-network:
+    external: true
