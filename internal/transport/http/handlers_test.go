@@ -17,6 +17,17 @@ type fakePaymentRepository struct {
 	err          error
 }
 
+type fakeNotificationSender struct{}
+
+func (f *fakeNotificationSender) NotifyPaymentStatusChanged(
+	ctx context.Context,
+	paymentID string,
+	userID string,
+	status domainpayment.PaymentStatus,
+) error {
+	return nil
+}
+
 func (r *fakePaymentRepository) CreateIdempotent(
 	ctx context.Context,
 	key string,
@@ -55,7 +66,10 @@ func TestCreatePaymentHTTPHandler_IdempotencyKeyReuse(t *testing.T) {
 		err: applicationpayment.ErrIdempotencyKeyReuse,
 	}
 
-	service := applicationpayment.NewPaymentService(&repo)
+	service := applicationpayment.NewPaymentService(
+		&repo,
+		&fakeNotificationSender{},
+	)
 
 	req := httptest.NewRequest(
 		"POST",
@@ -87,7 +101,10 @@ func TestCreatePaymentHTTPHandler_IdempotencyKeyReuse(t *testing.T) {
 func TestCreatePaymentHTTPHandler_MissedIdempotencyKey(t *testing.T) {
 	var repo fakePaymentRepository
 
-	service := applicationpayment.NewPaymentService(&repo)
+	service := applicationpayment.NewPaymentService(
+		&repo,
+		&fakeNotificationSender{},
+	)
 
 	req := httptest.NewRequest(
 		"POST",
@@ -111,7 +128,10 @@ func TestCreatePaymentHTTPHandler_MissedIdempotencyKey(t *testing.T) {
 func TestCreatePaymentHTTPHandler_WhitespaceIdempotencyKey(t *testing.T) {
 	var repo fakePaymentRepository
 
-	service := applicationpayment.NewPaymentService(&repo)
+	service := applicationpayment.NewPaymentService(
+		&repo,
+		&fakeNotificationSender{},
+	)
 
 	req := httptest.NewRequest(
 		"POST",
@@ -136,7 +156,10 @@ func TestCreatePaymentHTTPHandler_WhitespaceIdempotencyKey(t *testing.T) {
 func TestCreatePaymentHTTPHandler_InvalidJSON(t *testing.T) {
 	var repo fakePaymentRepository
 
-	service := applicationpayment.NewPaymentService(&repo)
+	service := applicationpayment.NewPaymentService(
+		&repo,
+		&fakeNotificationSender{},
+	)
 
 	req := httptest.NewRequest(
 		"POST",
@@ -161,7 +184,10 @@ func TestCreatePaymentHTTPHandler_InvalidJSON(t *testing.T) {
 func TestCreatePaymentHTTPHandler_EmptyBody(t *testing.T) {
 	var repo fakePaymentRepository
 
-	service := applicationpayment.NewPaymentService(&repo)
+	service := applicationpayment.NewPaymentService(
+		&repo,
+		&fakeNotificationSender{},
+	)
 
 	req := httptest.NewRequest(
 		"POST",
@@ -206,7 +232,10 @@ func TestCreatePaymentHTTPHandler_InvalidPaymentRequest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var repo fakePaymentRepository
 
-			service := applicationpayment.NewPaymentService(&repo)
+			service := applicationpayment.NewPaymentService(
+				&repo,
+				&fakeNotificationSender{},
+			)
 
 			req := httptest.NewRequest(
 				"POST",
@@ -237,7 +266,10 @@ func TestCreatePaymentHTTPHandler_InvalidPaymentRequest(t *testing.T) {
 func TestCreatePaymentHTTPHandler_Success(t *testing.T) {
 	var repo fakePaymentRepository
 
-	service := applicationpayment.NewPaymentService(&repo)
+	service := applicationpayment.NewPaymentService(
+		&repo,
+		&fakeNotificationSender{},
+	)
 
 	req := httptest.NewRequest(
 		"POST",

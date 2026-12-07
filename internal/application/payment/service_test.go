@@ -24,6 +24,28 @@ type fakePaymentRepository struct {
 	updateErr      error
 }
 
+type fakeNotificationSender struct {
+	called    bool
+	paymentID string
+	userID    string
+	status    domainpayment.PaymentStatus
+	err       error
+}
+
+func (fNS *fakeNotificationSender) NotifyPaymentStatusChanged(
+	ctx context.Context,
+	paymentID string,
+	userID string,
+	status domainpayment.PaymentStatus,
+) error {
+	fNS.called = true
+	fNS.paymentID = paymentID
+	fNS.userID = userID
+	fNS.status = status
+
+	return fNS.err
+}
+
 func (f *fakePaymentRepository) CreateIdempotent(
 	ctx context.Context,
 	key string,
@@ -108,7 +130,8 @@ func TestPaymentService_Create_Success(t *testing.T) {
 	}
 
 	repo := &fakePaymentRepository{}
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	payment, err := service.Create(context.Background(), "test-key", req)
 
@@ -165,7 +188,8 @@ func TestPaymentService_Create_InvalidCurrency(t *testing.T) {
 	}
 
 	repo := &fakePaymentRepository{}
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	payment, err := service.Create(context.Background(), "test-key", req)
 
@@ -190,7 +214,8 @@ func TestPaymentService_Create_InvalidAmount(t *testing.T) {
 	}
 
 	repo := &fakePaymentRepository{}
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	payment, err := service.Create(context.Background(), "test-key", req)
 
@@ -215,7 +240,8 @@ func TestPaymentService_Create_InvalidUserID(t *testing.T) {
 	}
 
 	repo := &fakePaymentRepository{}
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	payment, err := service.Create(context.Background(), "test-key", req)
 
@@ -245,7 +271,8 @@ func TestPaymentService_Create_RepositoryError(t *testing.T) {
 		createErr: repositoryErr,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	payment, err := service.Create(context.Background(), "test-key", req)
 
@@ -271,7 +298,8 @@ func TestPaymentService_Cancel_Success(t *testing.T) {
 		paymentToGet: payment,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	cancelledPayment, err := service.Cancel(context.Background(), "payment-123")
 	if err != nil {
@@ -302,7 +330,8 @@ func TestPaymentService_Cancel_GetError(t *testing.T) {
 		getErr: repoErr,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	payment, err := service.Cancel(context.Background(), "payment-123")
 
@@ -326,7 +355,8 @@ func TestPaymentService_Cancel_InvalidTransition(t *testing.T) {
 		paymentToGet: payment,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	cancelledPayment, err := service.Cancel(context.Background(), "payment-123")
 
@@ -352,7 +382,8 @@ func TestPaymentService_Cancel_UpdateError(t *testing.T) {
 		paymentToGet: payment,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	cancelledPayment, err := service.Cancel(context.Background(), "payment-123")
 
@@ -378,7 +409,8 @@ func TestPaymentService_Process_Success(t *testing.T) {
 		paymentToGet: payment,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	processedPayment, err := service.Process(context.Background(), "payment-123")
 	if err != nil {
@@ -400,6 +432,26 @@ func TestPaymentService_Process_Success(t *testing.T) {
 	if repo.updatedPayment.Status() != domainpayment.PaymentStatusProcessing {
 		t.Fatal("repository received payment with incorrect status")
 	}
+
+	if !notifier.called {
+		t.Fatal("expected notification to be sent")
+	}
+
+	if notifier.paymentID != "payment-123" {
+		t.Fatalf("expected paymentID = payment-123, got: %s", notifier.paymentID)
+	}
+
+	if notifier.userID != "user-123" {
+		t.Fatalf("expected userID = user-123, got: %s", notifier.userID)
+	}
+
+	if notifier.status != domainpayment.PaymentStatusProcessing {
+		t.Fatalf(
+			"expected notification status = %s, got: %s",
+			domainpayment.PaymentStatusProcessing,
+			notifier.status,
+		)
+	}
 }
 
 func TestPaymentService_Process_GetError(t *testing.T) {
@@ -409,7 +461,8 @@ func TestPaymentService_Process_GetError(t *testing.T) {
 		getErr: repoErr,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	payment, err := service.Process(context.Background(), "payment-123")
 
@@ -433,7 +486,8 @@ func TestPaymentService_Process_InvalidTransition(t *testing.T) {
 		paymentToGet: payment,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	processedPayment, err := service.Process(context.Background(), "payment-123")
 
@@ -459,7 +513,8 @@ func TestPaymentService_Process_UpdateError(t *testing.T) {
 		paymentToGet: payment,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	processedPayment, err := service.Process(context.Background(), "payment-123")
 
@@ -485,7 +540,8 @@ func TestPaymentService_Complete_Success(t *testing.T) {
 		paymentToGet: payment,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	completedPayment, err := service.Complete(context.Background(), "payment-123")
 	if err != nil {
@@ -516,7 +572,8 @@ func TestPaymentService_Complete_GetError(t *testing.T) {
 		getErr: repoErr,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	payment, err := service.Complete(context.Background(), "payment-123")
 
@@ -540,7 +597,8 @@ func TestPaymentService_Complete_InvalidTransition(t *testing.T) {
 		paymentToGet: payment,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	completedPayment, err := service.Complete(context.Background(), "payment-123")
 
@@ -566,7 +624,8 @@ func TestPaymentService_Complete_UpdateError(t *testing.T) {
 		paymentToGet: payment,
 	}
 
-	service := NewPaymentService(repo)
+	notifier := &fakeNotificationSender{}
+	service := NewPaymentService(repo, notifier)
 
 	completedPayment, err := service.Complete(context.Background(), "payment-123")
 
