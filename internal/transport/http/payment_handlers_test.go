@@ -103,7 +103,10 @@ func TestGetPaymentHTTPHandler_Success(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusPending),
 	}
-	service := applicationpayment.NewPaymentService(repo)
+	service := applicationpayment.NewPaymentService(
+		repo,
+		&fakeNotificationSender{},
+	)
 
 	recorder, req := newHandlerRequest(http.MethodGet, "/payments/payment-123")
 
@@ -122,7 +125,10 @@ func TestGetPaymentHTTPHandler_NotFound(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		getErr: applicationpayment.ErrPaymentNotFound,
 	}
-	service := applicationpayment.NewPaymentService(repo)
+	service := applicationpayment.NewPaymentService(
+		repo,
+		&fakeNotificationSender{},
+	)
 
 	recorder, req := newHandlerRequest(http.MethodGet, "/payments/payment-123")
 
@@ -137,7 +143,10 @@ func TestMoveToProcessingHTTPHandler_Success(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusPending),
 	}
-	service := applicationpayment.NewPaymentService(repo)
+	service := applicationpayment.NewPaymentService(
+		repo,
+		&fakeNotificationSender{},
+	)
 
 	recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123/process")
 
@@ -156,7 +165,10 @@ func TestMoveToProcessingHTTPHandler_InvalidTransition(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusProcessing),
 	}
-	service := applicationpayment.NewPaymentService(repo)
+	service := applicationpayment.NewPaymentService(
+		repo,
+		&fakeNotificationSender{},
+	)
 
 	recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123/process")
 
@@ -175,7 +187,10 @@ func TestCompletePaymentHTTPHandler_Success(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusProcessing),
 	}
-	service := applicationpayment.NewPaymentService(repo)
+	service := applicationpayment.NewPaymentService(
+		repo,
+		&fakeNotificationSender{},
+	)
 
 	recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123/complete")
 
@@ -194,7 +209,10 @@ func TestCompletePaymentHTTPHandler_InvalidTransition(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusPending),
 	}
-	service := applicationpayment.NewPaymentService(repo)
+	service := applicationpayment.NewPaymentService(
+		repo,
+		&fakeNotificationSender{},
+	)
 
 	recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123/complete")
 
@@ -213,7 +231,10 @@ func TestCancelPaymentHTTPHandler_Success(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusPending),
 	}
-	service := applicationpayment.NewPaymentService(repo)
+	service := applicationpayment.NewPaymentService(
+		repo,
+		&fakeNotificationSender{},
+	)
 
 	recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123/cancel")
 
@@ -232,7 +253,10 @@ func TestCancelPaymentHTTPHandler_InvalidTransition(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusCompleted),
 	}
-	service := applicationpayment.NewPaymentService(repo)
+	service := applicationpayment.NewPaymentService(
+		repo,
+		&fakeNotificationSender{},
+	)
 
 	recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123/cancel")
 
@@ -285,7 +309,10 @@ func TestPaymentHTTPHandlers_RepositoryError(t *testing.T) {
 			repo := &paymentHandlersTestRepository{
 				getErr: repoErr,
 			}
-			service := applicationpayment.NewPaymentService(repo)
+			service := applicationpayment.NewPaymentService(
+				repo,
+				&fakeNotificationSender{},
+			)
 
 			recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123")
 

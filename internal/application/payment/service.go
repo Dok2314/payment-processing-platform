@@ -22,13 +22,24 @@ type PaymentRepository interface {
 	Update(ctx context.Context, payment *domainpayment.Payment) error
 }
 
-type PaymentService struct {
-	repository PaymentRepository
+type NotificationSender interface {
+	NotifyPaymentStatusChanged(
+		ctx context.Context,
+		paymentID string,
+		userID string,
+		status domainpayment.PaymentStatus,
+	) error
 }
 
-func NewPaymentService(repository PaymentRepository) *PaymentService {
+type PaymentService struct {
+	repository PaymentRepository
+	notifier   NotificationSender
+}
+
+func NewPaymentService(repository PaymentRepository, notifier NotificationSender) *PaymentService {
 	return &PaymentService{
 		repository: repository,
+		notifier:   notifier,
 	}
 }
 
@@ -156,6 +167,18 @@ func (s *PaymentService) Cancel(ctx context.Context, id string) (*domainpayment.
 		),
 	)
 
+	err = s.notifier.NotifyPaymentStatusChanged(
+		ctx,
+		payment.ID(),
+		payment.UserID(),
+		payment.Status(),
+	)
+
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+
 	return payment, nil
 }
 
@@ -201,6 +224,18 @@ func (s *PaymentService) Process(ctx context.Context, id string) (*domainpayment
 		),
 	)
 
+	err = s.notifier.NotifyPaymentStatusChanged(
+		ctx,
+		payment.ID(),
+		payment.UserID(),
+		payment.Status(),
+	)
+
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
+
 	return payment, nil
 }
 
@@ -245,6 +280,18 @@ func (s *PaymentService) Complete(ctx context.Context, id string) (*domainpaymen
 			attribute.String("payment.status", string(payment.Status())),
 		),
 	)
+
+	err = s.notifier.NotifyPaymentStatusChanged(
+		ctx,
+		payment.ID(),
+		payment.UserID(),
+		payment.Status(),
+	)
+
+	if err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
 
 	return payment, nil
 }

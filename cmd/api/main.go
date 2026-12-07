@@ -15,6 +15,7 @@ import (
 	"github.com/joho/godotenv"
 
 	applicationpayment "payment-processing-platform/internal/application/payment"
+	"payment-processing-platform/internal/infrastructure/notification"
 	"payment-processing-platform/internal/infrastructure/observability"
 	postgrespayment "payment-processing-platform/internal/infrastructure/postgres"
 	httptransport "payment-processing-platform/internal/transport/http"
@@ -105,8 +106,9 @@ func run() error {
 	}
 	defer pool.Close()
 
+	notificationClient := notification.NewClient("http://host.docker.internal:18081")
 	repository := postgrespayment.NewPaymentRepository(pool)
-	service := applicationpayment.NewPaymentService(repository)
+	service := applicationpayment.NewPaymentService(repository, notificationClient)
 	router := httptransport.NewRouter(service)
 
 	server := newServer(router)
