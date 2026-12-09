@@ -26,6 +26,7 @@ type PayloadData struct {
 }
 
 var _ applicationpayment.PaymentRepository = (*PaymentRepository)(nil)
+var _ applicationpayment.OutboxRepository = (*PaymentRepository)(nil)
 
 func NewPaymentRepository(pool *pgxpool.Pool) *PaymentRepository {
 	return &PaymentRepository{
@@ -237,4 +238,58 @@ func (p *PaymentRepository) CreateIdempotent(
 	}
 
 	return payment, nil
+}
+
+func (p *PaymentRepository) GetPendingEvents(ctx context.Context, limit int) ([]applicationpayment.OutboxEvent, error) {
+	rows, err := p.pool.Query(ctx, `
+		SELECT id, payment_id, event_type, payload
+		FROM outbox_events
+		WHERE processed_at IS NULL
+		ORDER BY created_at ASC
+		LIMIT $1
+	`, limit)
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	events := []applicationpayment.OutboxEvent{}
+
+	for rows.Next() {
+		var event applicationpayment.OutboxEvent
+
+		err := rows.Scan(&event.ID, &event.PaymentID, &event.EventType, &event.Payload)
+
+		if err != nil {
+			return nil, err
+		}
+
+		events = append(events, event)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return events, nil
+}
+
+func (p *PaymentRepository) MarkEventProcessed(ctx context.Context, eventID string) error {
+	tag, err := p.pool.Exec(ctx, `
+		UPDATE outbox_events
+		SET processed_at = NOW()
+		WHERE id = $1
+	`, eventID)
+
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return applicationpayment.ErrEventNotFound
+	}
+
+	return nil
 }
