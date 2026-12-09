@@ -167,18 +167,6 @@ func (s *PaymentService) Cancel(ctx context.Context, id string) (*domainpayment.
 		),
 	)
 
-	err = s.notifier.NotifyPaymentStatusChanged(
-		ctx,
-		payment.ID(),
-		payment.UserID(),
-		payment.Status(),
-	)
-
-	if err != nil {
-		recordSpanError(span, err)
-		return nil, err
-	}
-
 	return payment, nil
 }
 
@@ -224,18 +212,6 @@ func (s *PaymentService) Process(ctx context.Context, id string) (*domainpayment
 		),
 	)
 
-	err = s.notifier.NotifyPaymentStatusChanged(
-		ctx,
-		payment.ID(),
-		payment.UserID(),
-		payment.Status(),
-	)
-
-	if err != nil {
-		recordSpanError(span, err)
-		return nil, err
-	}
-
 	return payment, nil
 }
 
@@ -280,18 +256,6 @@ func (s *PaymentService) Complete(ctx context.Context, id string) (*domainpaymen
 			attribute.String("payment.status", string(payment.Status())),
 		),
 	)
-
-	err = s.notifier.NotifyPaymentStatusChanged(
-		ctx,
-		payment.ID(),
-		payment.UserID(),
-		payment.Status(),
-	)
-
-	if err != nil {
-		recordSpanError(span, err)
-		return nil, err
-	}
 
 	return payment, nil
 }
