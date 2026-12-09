@@ -22,24 +22,13 @@ type PaymentRepository interface {
 	UpdateWithOutbox(ctx context.Context, payment *domainpayment.Payment) error
 }
 
-type NotificationSender interface {
-	NotifyPaymentStatusChanged(
-		ctx context.Context,
-		paymentID string,
-		userID string,
-		status domainpayment.PaymentStatus,
-	) error
-}
-
 type PaymentService struct {
 	repository PaymentRepository
-	notifier   NotificationSender
 }
 
-func NewPaymentService(repository PaymentRepository, notifier NotificationSender) *PaymentService {
+func NewPaymentService(repository PaymentRepository) *PaymentService {
 	return &PaymentService{
 		repository: repository,
-		notifier:   notifier,
 	}
 }
 
