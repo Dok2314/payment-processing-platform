@@ -36,7 +36,7 @@ func (r *paymentHandlersTestRepository) Get(
 	return r.payment, r.getErr
 }
 
-func (r *paymentHandlersTestRepository) Update(
+func (r *paymentHandlersTestRepository) UpdateWithOutbox(
 	ctx context.Context,
 	payment *domainpayment.Payment,
 ) error {

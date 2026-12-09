@@ -19,7 +19,7 @@ type PaymentRepository interface {
 		payloadHash string,
 	) (*domainpayment.Payment, error)
 	Get(ctx context.Context, id string) (*domainpayment.Payment, error)
-	Update(ctx context.Context, payment *domainpayment.Payment) error
+	UpdateWithOutbox(ctx context.Context, payment *domainpayment.Payment) error
 }
 
 type NotificationSender interface {
@@ -154,7 +154,7 @@ func (s *PaymentService) Cancel(ctx context.Context, id string) (*domainpayment.
 		attribute.String("payment.status.after", string(payment.Status())),
 	)
 
-	err = s.repository.Update(ctx, payment)
+	err = s.repository.UpdateWithOutbox(ctx, payment)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -211,7 +211,7 @@ func (s *PaymentService) Process(ctx context.Context, id string) (*domainpayment
 		attribute.String("payment.status.after", string(payment.Status())),
 	)
 
-	err = s.repository.Update(ctx, payment)
+	err = s.repository.UpdateWithOutbox(ctx, payment)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err
@@ -268,7 +268,7 @@ func (s *PaymentService) Complete(ctx context.Context, id string) (*domainpaymen
 		attribute.String("payment.status.after", string(payment.Status())),
 	)
 
-	err = s.repository.Update(ctx, payment)
+	err = s.repository.UpdateWithOutbox(ctx, payment)
 	if err != nil {
 		recordSpanError(span, err)
 		return nil, err

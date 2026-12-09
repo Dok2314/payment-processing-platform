@@ -54,7 +54,7 @@ func (r *fakePaymentRepository) Get(
 	return nil, nil
 }
 
-func (r *fakePaymentRepository) Update(
+func (r *fakePaymentRepository) UpdateWithOutbox(
 	ctx context.Context,
 	payment *domainpayment.Payment,
 ) error {

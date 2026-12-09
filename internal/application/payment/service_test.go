@@ -72,7 +72,7 @@ func (f *fakePaymentRepository) Get(
 	return f.paymentToGet, f.getErr
 }
 
-func (f *fakePaymentRepository) Update(
+func (f *fakePaymentRepository) UpdateWithOutbox(
 	ctx context.Context,
 	payment *domainpayment.Payment,
 ) error {
