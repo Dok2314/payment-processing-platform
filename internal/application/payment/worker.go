@@ -3,6 +3,7 @@ package payment
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	domainpayment "payment-processing-platform/internal/domain/payment"
 )
 
@@ -36,7 +37,7 @@ func NewWorker(repo OutboxRepository, sender NotificationSender) *Worker {
 func (w *Worker) ProcessPendingEvents(ctx context.Context) error {
 	events, err := w.repo.GetPendingEvents(ctx, 10)
 	if err != nil {
-		return err
+		return fmt.Errorf("get pending events: %w", err)
 	}
 
 	for _, event := range events {
@@ -44,7 +45,7 @@ func (w *Worker) ProcessPendingEvents(ctx context.Context) error {
 
 		err := json.Unmarshal(event.Payload, &payload)
 		if err != nil {
-			return err
+			return fmt.Errorf("unmarshal event payload: %w", err)
 		}
 
 		err = w.sender.NotifyPaymentStatusChanged(
@@ -54,12 +55,12 @@ func (w *Worker) ProcessPendingEvents(ctx context.Context) error {
 			domainpayment.PaymentStatus(payload.Status),
 		)
 		if err != nil {
-			return err
+			return fmt.Errorf("send notification: %w", err)
 		}
 
 		err = w.repo.MarkEventProcessed(ctx, event.ID)
 		if err != nil {
-			return err
+			return fmt.Errorf("mark event processed: %w", err)
 		}
 	}
 
