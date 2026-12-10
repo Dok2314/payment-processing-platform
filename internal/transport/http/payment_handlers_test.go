@@ -36,7 +36,7 @@ func (r *paymentHandlersTestRepository) Get(
 	return r.payment, r.getErr
 }
 
-func (r *paymentHandlersTestRepository) Update(
+func (r *paymentHandlersTestRepository) UpdateWithOutbox(
 	ctx context.Context,
 	payment *domainpayment.Payment,
 ) error {
@@ -103,10 +103,7 @@ func TestGetPaymentHTTPHandler_Success(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusPending),
 	}
-	service := applicationpayment.NewPaymentService(
-		repo,
-		&fakeNotificationSender{},
-	)
+	service := applicationpayment.NewPaymentService(repo)
 
 	recorder, req := newHandlerRequest(http.MethodGet, "/payments/payment-123")
 
@@ -125,10 +122,7 @@ func TestGetPaymentHTTPHandler_NotFound(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		getErr: applicationpayment.ErrPaymentNotFound,
 	}
-	service := applicationpayment.NewPaymentService(
-		repo,
-		&fakeNotificationSender{},
-	)
+	service := applicationpayment.NewPaymentService(repo)
 
 	recorder, req := newHandlerRequest(http.MethodGet, "/payments/payment-123")
 
@@ -143,10 +137,7 @@ func TestMoveToProcessingHTTPHandler_Success(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusPending),
 	}
-	service := applicationpayment.NewPaymentService(
-		repo,
-		&fakeNotificationSender{},
-	)
+	service := applicationpayment.NewPaymentService(repo)
 
 	recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123/process")
 
@@ -157,7 +148,7 @@ func TestMoveToProcessingHTTPHandler_Success(t *testing.T) {
 	}
 
 	if !repo.updateCall {
-		t.Fatal("expected repository Update to be called")
+		t.Fatal("expected repository UpdateWithOutbox to be called")
 	}
 }
 
@@ -165,10 +156,7 @@ func TestMoveToProcessingHTTPHandler_InvalidTransition(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusProcessing),
 	}
-	service := applicationpayment.NewPaymentService(
-		repo,
-		&fakeNotificationSender{},
-	)
+	service := applicationpayment.NewPaymentService(repo)
 
 	recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123/process")
 
@@ -179,7 +167,7 @@ func TestMoveToProcessingHTTPHandler_InvalidTransition(t *testing.T) {
 	}
 
 	if repo.updateCall {
-		t.Fatal("Update should not be called")
+		t.Fatal("UpdateWithOutbox should not be called")
 	}
 }
 
@@ -187,10 +175,7 @@ func TestCompletePaymentHTTPHandler_Success(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusProcessing),
 	}
-	service := applicationpayment.NewPaymentService(
-		repo,
-		&fakeNotificationSender{},
-	)
+	service := applicationpayment.NewPaymentService(repo)
 
 	recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123/complete")
 
@@ -201,7 +186,7 @@ func TestCompletePaymentHTTPHandler_Success(t *testing.T) {
 	}
 
 	if !repo.updateCall {
-		t.Fatal("expected repository Update to be called")
+		t.Fatal("expected repository UpdateWithOutbox to be called")
 	}
 }
 
@@ -209,10 +194,7 @@ func TestCompletePaymentHTTPHandler_InvalidTransition(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusPending),
 	}
-	service := applicationpayment.NewPaymentService(
-		repo,
-		&fakeNotificationSender{},
-	)
+	service := applicationpayment.NewPaymentService(repo)
 
 	recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123/complete")
 
@@ -223,7 +205,7 @@ func TestCompletePaymentHTTPHandler_InvalidTransition(t *testing.T) {
 	}
 
 	if repo.updateCall {
-		t.Fatal("Update should not be called")
+		t.Fatal("UpdateWithOutbox should not be called")
 	}
 }
 
@@ -231,10 +213,7 @@ func TestCancelPaymentHTTPHandler_Success(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusPending),
 	}
-	service := applicationpayment.NewPaymentService(
-		repo,
-		&fakeNotificationSender{},
-	)
+	service := applicationpayment.NewPaymentService(repo)
 
 	recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123/cancel")
 
@@ -245,7 +224,7 @@ func TestCancelPaymentHTTPHandler_Success(t *testing.T) {
 	}
 
 	if !repo.updateCall {
-		t.Fatal("expected repository Update to be called")
+		t.Fatal("expected repository UpdateWithOutbox to be called")
 	}
 }
 
@@ -253,10 +232,7 @@ func TestCancelPaymentHTTPHandler_InvalidTransition(t *testing.T) {
 	repo := &paymentHandlersTestRepository{
 		payment: newPaymentForHandlerTest(t, domainpayment.PaymentStatusCompleted),
 	}
-	service := applicationpayment.NewPaymentService(
-		repo,
-		&fakeNotificationSender{},
-	)
+	service := applicationpayment.NewPaymentService(repo)
 
 	recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123/cancel")
 
@@ -267,7 +243,7 @@ func TestCancelPaymentHTTPHandler_InvalidTransition(t *testing.T) {
 	}
 
 	if repo.updateCall {
-		t.Fatal("Update should not be called")
+		t.Fatal("UpdateWithOutbox should not be called")
 	}
 }
 
@@ -309,10 +285,7 @@ func TestPaymentHTTPHandlers_RepositoryError(t *testing.T) {
 			repo := &paymentHandlersTestRepository{
 				getErr: repoErr,
 			}
-			service := applicationpayment.NewPaymentService(
-				repo,
-				&fakeNotificationSender{},
-			)
+			service := applicationpayment.NewPaymentService(repo)
 
 			recorder, req := newHandlerRequest(http.MethodPost, "/payments/payment-123")
 
@@ -328,7 +301,7 @@ func TestPaymentHTTPHandlers_RepositoryError(t *testing.T) {
 			}
 
 			if repo.updateCall {
-				t.Fatal("Update should not be called when Get fails")
+				t.Fatal("UpdateWithOutbox should not be called when Get fails")
 			}
 		})
 	}

@@ -2,8 +2,10 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel"
@@ -17,7 +19,14 @@ type PaymentRepository struct {
 	pool *pgxpool.Pool
 }
 
+type PayloadData struct {
+	PaymentID string `json:"payment_id"`
+	UserID    string `json:"user_id"`
+	Status    string `json:"status"`
+}
+
 var _ applicationpayment.PaymentRepository = (*PaymentRepository)(nil)
+var _ applicationpayment.OutboxRepository = (*PaymentRepository)(nil)
 
 func NewPaymentRepository(pool *pgxpool.Pool) *PaymentRepository {
 	return &PaymentRepository{
@@ -84,8 +93,17 @@ func (p *PaymentRepository) Get(ctx context.Context, id string) (*domainpayment.
 	return payment, nil
 }
 
-func (p *PaymentRepository) Update(ctx context.Context, payment *domainpayment.Payment) error {
-	tag, err := p.pool.Exec(ctx, `
+func (p *PaymentRepository) UpdateWithOutbox(
+	ctx context.Context,
+	payment *domainpayment.Payment,
+) error {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	tag, err := tx.Exec(ctx, `
 		UPDATE payments
 		SET user_id = $1,
 		    amount = $2,
@@ -106,6 +124,39 @@ func (p *PaymentRepository) Update(ctx context.Context, payment *domainpayment.P
 
 	if tag.RowsAffected() == 0 {
 		return applicationpayment.ErrPaymentNotFound
+	}
+
+	payloadData := PayloadData{
+		PaymentID: payment.ID(),
+		UserID:    payment.UserID(),
+		Status:    string(payment.Status()),
+	}
+
+	jsonData, err := json.Marshal(payloadData)
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.Exec(ctx, `
+		INSERT INTO outbox_events (
+			id,
+			payment_id,
+			event_type,
+			payload
+		)
+		VALUES ($1, $2, $3, $4)
+	`,
+		uuid.NewString(),
+		payment.ID(),
+		applicationpayment.EventTypePaymentStatusChanged,
+		jsonData,
+	)
+	if err != nil {
+		return err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return err
 	}
 
 	return nil
@@ -187,4 +238,58 @@ func (p *PaymentRepository) CreateIdempotent(
 	}
 
 	return payment, nil
+}
+
+func (p *PaymentRepository) GetPendingEvents(ctx context.Context, limit int) ([]applicationpayment.OutboxEvent, error) {
+	rows, err := p.pool.Query(ctx, `
+		SELECT id, payment_id, event_type, payload
+		FROM outbox_events
+		WHERE processed_at IS NULL
+		ORDER BY created_at ASC
+		LIMIT $1
+	`, limit)
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	events := []applicationpayment.OutboxEvent{}
+
+	for rows.Next() {
+		var event applicationpayment.OutboxEvent
+
+		err := rows.Scan(&event.ID, &event.PaymentID, &event.EventType, &event.Payload)
+
+		if err != nil {
+			return nil, err
+		}
+
+		events = append(events, event)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return events, nil
+}
+
+func (p *PaymentRepository) MarkEventProcessed(ctx context.Context, eventID string) error {
+	tag, err := p.pool.Exec(ctx, `
+		UPDATE outbox_events
+		SET processed_at = NOW()
+		WHERE id = $1
+	`, eventID)
+
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return applicationpayment.ErrEventNotFound
+	}
+
+	return nil
 }
