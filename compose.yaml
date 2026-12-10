@@ -32,6 +32,21 @@ services:
     networks:
       - default
       - backend-network
+    
+  worker:
+    build: .
+    command: ["./worker"]
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./local-config:/app/config
+    restart: unless-stopped
+    networks:
+      - default
+      - backend-network
 
   adminer:
     image: adminer:latest
