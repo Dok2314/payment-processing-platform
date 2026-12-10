@@ -1,3 +1,4 @@
+
 services:
   postgres:
     image: postgres:17
@@ -9,7 +10,7 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    healthcheck: 
+    healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
@@ -31,7 +32,7 @@ services:
     networks:
       - default
       - backend-network
-  
+
   adminer:
     image: adminer:latest
     profiles:
@@ -43,7 +44,7 @@ services:
 
   prometheus:
     image: prom/prometheus:latest
-    ports: 
+    ports:
       - "9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
